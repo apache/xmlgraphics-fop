@@ -19,8 +19,8 @@
 <testcase>
   <info>
     <p>
-      This test checks the PDF embedded file extension,
-      and a link to an embedded file.
+      This test checks the PDF embedded file extension (including the optional
+      mime-type and af-relationship attributes), and a link to an embedded file.
     </p>
   </info>
   <fo>
@@ -31,7 +31,7 @@
         </fo:simple-page-master>
       </fo:layout-master-set>
       <fo:declarations>
-        <pdf:embedded-file filename="test.png" description="This is just a png image" src="../resources/images/arrow_down_large.png"/>
+        <pdf:embedded-file filename="test.png" description="This is just a png image" src="../resources/images/arrow_down_large.png" mime-type="image/png" af-relationship="Supplement"/>
       </fo:declarations>
       <fo:page-sequence master-reference="simple">
         <fo:flow flow-name="xsl-region-body">
@@ -47,12 +47,16 @@
     <eval expected="test.png" xpath="//extension-attachments/pdf:embedded-file/@filename"/>
     <eval expected="This is just a png image" xpath="//extension-attachments/pdf:embedded-file/@description"/>
     <eval expected="../resources/images/arrow_down_large.png" xpath="//extension-attachments/pdf:embedded-file/@src"/>
+    <eval expected="image/png" xpath="//extension-attachments/pdf:embedded-file/@mime-type"/>
+    <eval expected="Supplement" xpath="//extension-attachments/pdf:embedded-file/@af-relationship"/>
     <eval expected="newWindow=false,dest=embedded-file:test.png" xpath="//inlineparent/@external-link"/>
   </checks>
   <if-checks xmlns:if="http://xmlgraphics.apache.org/fop/intermediate" xmlns:nav="http://xmlgraphics.apache.org/fop/intermediate/document-navigation" xmlns:pdf="apache:fop:extensions:pdf">
     <eval expected="test.png" xpath="//if:header/pdf:embedded-file/@filename"/>
     <eval expected="This is just a png image" xpath="//if:header/pdf:embedded-file/@description"/>
     <eval expected="../resources/images/arrow_down_large.png" xpath="//if:header/pdf:embedded-file/@src"/>
+    <eval expected="image/png" xpath="//if:header/pdf:embedded-file/@mime-type"/>
+    <eval expected="Supplement" xpath="//if:header/pdf:embedded-file/@af-relationship"/>
     <eval expected="embedded-file:test.png" xpath="//if:page-trailer/nav:link/nav:goto-uri/@uri"/>
   </if-checks>
 </testcase>

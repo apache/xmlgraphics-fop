@@ -143,6 +143,33 @@ public class PDFAttachmentTestCase {
         Assert.assertFalse(pdf.contains("application#2Foctet-stream"));
     }
 
+    @Test
+    public void testEmbeddedFileCustomAFRelationship() throws IFException {
+        PDFEmbeddedFileAttachment fileAtt = new PDFEmbeddedFileAttachment("filename", "src", "desc");
+        fileAtt.setAfRelationship("Source");
+        String pdf = renderEmbeddedFile(fileAtt);
+        Assert.assertTrue(pdf.contains("/AFRelationship /Source"));
+        Assert.assertFalse(pdf.contains("/AFRelationship /Data"));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testEmbeddedFileInvalidAFRelationship() throws IFException {
+        PDFEmbeddedFileAttachment fileAtt = new PDFEmbeddedFileAttachment("filename", "src", "desc");
+        fileAtt.setAfRelationship("alternative"); //wrong case
+        renderEmbeddedFile(fileAtt);
+    }
+
+    @Test
+    public void testIsValidAFRelationship() {
+        for (String value : PDFRoot.AF_RELATIONSHIPS) {
+            Assert.assertTrue(value, PDFRoot.isValidAFRelationship(value));
+        }
+        Assert.assertFalse(PDFRoot.isValidAFRelationship(null));
+        Assert.assertFalse(PDFRoot.isValidAFRelationship(""));
+        Assert.assertFalse(PDFRoot.isValidAFRelationship("data"));
+        Assert.assertFalse(PDFRoot.isValidAFRelationship("Foo"));
+    }
+
     private String renderEmbeddedFile(PDFEmbeddedFileAttachment fileAtt) throws IFException {
         PDFDocumentHandler docHandler = new PDFDocumentHandler(new IFContext(ua));
         docHandler.setFontInfo(new FontInfo());

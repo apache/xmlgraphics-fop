@@ -31,6 +31,7 @@ import org.apache.fop.fo.Constants;
 import org.apache.fop.fo.FONode;
 import org.apache.fop.fo.PropertyList;
 import org.apache.fop.fo.extensions.ExtensionAttachment;
+import org.apache.fop.pdf.PDFRoot;
 
 /**
  * Extension element for pdf:embedded-file.
@@ -70,6 +71,17 @@ public class PDFEmbeddedFileElement extends AbstractPDFExtensionElement {
         String mimeType = attlist.getValue("mime-type");
         if (mimeType != null && mimeType.trim().length() > 0) {
             embeddedFile.setMimeType(mimeType.trim());
+        }
+        String afRelationship = attlist.getValue("af-relationship");
+        if (afRelationship != null && afRelationship.trim().length() > 0) {
+            afRelationship = afRelationship.trim();
+            if (PDFRoot.isValidAFRelationship(afRelationship)) {
+                embeddedFile.setAfRelationship(afRelationship);
+            } else {
+                //reports the error; the attribute is ignored and the default "Data" is used
+                invalidPropertyValueError("af-relationship", afRelationship,
+                        new IllegalArgumentException("Allowed values: " + PDFRoot.AF_RELATIONSHIPS));
+            }
         }
         String src = attlist.getValue("src");
         src = URISpecification.getURL(src);
