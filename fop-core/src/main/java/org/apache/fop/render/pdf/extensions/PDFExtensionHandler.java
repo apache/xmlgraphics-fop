@@ -178,8 +178,9 @@ public class PDFExtensionHandler extends DefaultHandler implements ContentHandle
                 String name = lastAttributes.getValue("filename");
                 String src = lastAttributes.getValue("src");
                 String desc = lastAttributes.getValue("description");
+                String mimeType = lastAttributes.getValue("mime-type");
                 this.lastAttributes = null;
-                this.returnedObject = new PDFEmbeddedFileAttachment(name, src, desc);
+                this.returnedObject = new PDFEmbeddedFileAttachment(name, src, desc, mimeType);
             } else if (PDFDictionaryType.hasValueOfElementName(localName)) {
                 if (!collections.empty() && (collections.peek() instanceof PDFDictionaryExtension)) {
                     PDFDictionaryExtension dictionary = (PDFDictionaryExtension) collections.pop();

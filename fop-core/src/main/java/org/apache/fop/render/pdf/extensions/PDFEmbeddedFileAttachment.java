@@ -44,6 +44,9 @@ public class PDFEmbeddedFileAttachment extends PDFExtensionAttachment {
     /** a description of the file to be embedded */
     private static final String ATT_DESC = "description";
 
+    /** the MIME type of the file to be embedded */
+    private static final String ATT_MIME_TYPE = "mime-type";
+
     /** filename attribute */
     private String filename;
 
@@ -55,6 +58,9 @@ public class PDFEmbeddedFileAttachment extends PDFExtensionAttachment {
 
     /** source name attribute */
     private String src;
+
+    /** MIME type attribute (optional) */
+    private String mimeType;
 
     /**
      * No-argument contructor.
@@ -74,6 +80,34 @@ public class PDFEmbeddedFileAttachment extends PDFExtensionAttachment {
         this.setFilename(filename);
         this.src = src;
         this.desc = desc;
+    }
+
+    /**
+     * Constructor including the MIME type.
+     * @param filename the name of the file
+     * @param src the location of the file
+     * @param desc the description of the file
+     * @param mimeType the MIME type of the file (may be null for the default)
+     */
+    public PDFEmbeddedFileAttachment(String filename, String src, String desc, String mimeType) {
+        this(filename, src, desc);
+        this.mimeType = mimeType;
+    }
+
+    /**
+     * Returns the MIME type of the file.
+     * @return the MIME type or null if none was specified
+     */
+    public String getMimeType() {
+        return mimeType;
+    }
+
+    /**
+     * Sets the MIME type of the file.
+     * @param mimeType the MIME type to set
+     */
+    public void setMimeType(String mimeType) {
+        this.mimeType = mimeType;
     }
 
     /**
@@ -166,6 +200,9 @@ public class PDFEmbeddedFileAttachment extends PDFExtensionAttachment {
         }
         if (desc != null && desc.length() > 0) {
             atts.addAttribute("", ATT_DESC, ATT_DESC, "CDATA", desc);
+        }
+        if (mimeType != null && mimeType.length() > 0) {
+            atts.addAttribute("", ATT_MIME_TYPE, ATT_MIME_TYPE, "CDATA", mimeType);
         }
         String element = getElement();
         handler.startElement(CATEGORY, element, element, atts);

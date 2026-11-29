@@ -679,7 +679,7 @@ class PDFRenderingUtil {
         }
 
         //Create embedded file
-        PDFEmbeddedFile file = new PDFEmbeddedFile();
+        PDFEmbeddedFile file = new PDFEmbeddedFile(embeddedFile.getMimeType());
         this.pdfDoc.registerObject(file);
         URI srcURI;
         try {

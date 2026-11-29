@@ -67,6 +67,10 @@ public class PDFEmbeddedFileElement extends AbstractPDFExtensionElement {
         if (desc != null && desc.length() > 0) {
             embeddedFile.setDesc(desc);
         }
+        String mimeType = attlist.getValue("mime-type");
+        if (mimeType != null && mimeType.trim().length() > 0) {
+            embeddedFile.setMimeType(mimeType.trim());
+        }
         String src = attlist.getValue("src");
         src = URISpecification.getURL(src);
         if (src != null && src.length() > 0) {

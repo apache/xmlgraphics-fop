@@ -27,13 +27,26 @@ import java.util.Date;
  */
 public class PDFEmbeddedFile extends PDFStream {
 
+    /** default MIME type used if none is specified */
+    public static final String DEFAULT_MIME_TYPE = "application/octet-stream";
+
     /**
      * Creates a new embedded file stream.
      */
     public PDFEmbeddedFile() {
+        this(null);
+    }
+
+    /**
+     * Creates a new embedded file stream with the given MIME type.
+     * @param mimeType the MIME type of the embedded file (null or empty for the default
+     *          "application/octet-stream")
+     */
+    public PDFEmbeddedFile(String mimeType) {
         super();
         put("Type", new PDFName("EmbeddedFile"));
-        put("Subtype", new PDFName("application/octet-stream"));
+        put("Subtype", new PDFName(mimeType != null && mimeType.trim().length() > 0
+                ? mimeType.trim() : DEFAULT_MIME_TYPE));
         PDFDictionary params = new PDFDictionary();
         params.put("CreationDate", PDFInfo.formatDateTime(new Date()));
         params.put("ModDate", PDFInfo.formatDateTime(new Date()));

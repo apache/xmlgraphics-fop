@@ -128,4 +128,30 @@ public class PDFAttachmentTestCase {
         Assert.assertFalse(output.contains("cName:\"a\"}"));
         Assert.assertTrue(output.contains("cName:\"a\\\\u0022}\\);app.alert"));
     }
+
+    @Test
+    public void testEmbeddedFileDefaultMimeType() throws IFException {
+        String pdf = renderEmbeddedFile(new PDFEmbeddedFileAttachment("filename", "src", "desc"));
+        Assert.assertTrue(pdf.contains("/Subtype /application#2Foctet-stream"));
+    }
+
+    @Test
+    public void testEmbeddedFileCustomMimeType() throws IFException {
+        String pdf = renderEmbeddedFile(
+                new PDFEmbeddedFileAttachment("filename", "src", "desc", "text/xml"));
+        Assert.assertTrue(pdf.contains("/Subtype /text#2Fxml"));
+        Assert.assertFalse(pdf.contains("application#2Foctet-stream"));
+    }
+
+    private String renderEmbeddedFile(PDFEmbeddedFileAttachment fileAtt) throws IFException {
+        PDFDocumentHandler docHandler = new PDFDocumentHandler(new IFContext(ua));
+        docHandler.setFontInfo(new FontInfo());
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        docHandler.setResult(new StreamResult(out));
+        docHandler.startDocument();
+        docHandler.startPage(0, "", "", new Dimension());
+        docHandler.handleExtensionObject(fileAtt);
+        docHandler.endDocument();
+        return out.toString();
+    }
 }
