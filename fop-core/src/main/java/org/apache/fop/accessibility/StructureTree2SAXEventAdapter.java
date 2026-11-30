@@ -39,6 +39,15 @@ public final class StructureTree2SAXEventAdapter implements StructureTreeEventHa
 
     private final ContentHandler contentHandler;
 
+    /** Nesting depth of the currently open node, 0 when no node is open. */
+    private int depth;
+
+    /**
+     * Depth of the node that declared the fo prefix, 0 if the prefix is not in scope. The fo
+     * prefix is only declared on the outermost fo elements, not on every structure-tree element.
+     */
+    private int foPrefixDepth;
+
     private StructureTree2SAXEventAdapter(ContentHandler currentContentHandler) {
         this.contentHandler = currentContentHandler;
     }
@@ -63,7 +72,6 @@ public final class StructureTree2SAXEventAdapter implements StructureTreeEventHa
                     InternalElementMapping.STANDARD_PREFIX, InternalElementMapping.URI);
             contentHandler.startPrefixMapping(
                     ExtensionElementMapping.STANDARD_PREFIX, ExtensionElementMapping.URI);
-            contentHandler.startPrefixMapping(FOElementMapping.STANDARD_PREFIX, FOElementMapping.URI);
             contentHandler.startElement(IFConstants.NAMESPACE,
                     IFConstants.EL_STRUCTURE_TREE, IFConstants.EL_STRUCTURE_TREE,
                     attributes);
@@ -77,7 +85,6 @@ public final class StructureTree2SAXEventAdapter implements StructureTreeEventHa
         try {
             contentHandler.endElement(IFConstants.NAMESPACE, IFConstants.EL_STRUCTURE_TREE,
                     IFConstants.EL_STRUCTURE_TREE);
-            contentHandler.endPrefixMapping(FOElementMapping.STANDARD_PREFIX);
             contentHandler.endPrefixMapping(
                     ExtensionElementMapping.STANDARD_PREFIX);
             contentHandler.endPrefixMapping(
@@ -91,11 +98,16 @@ public final class StructureTree2SAXEventAdapter implements StructureTreeEventHa
     /** {@inheritDoc} */
     public StructureTreeElement startNode(String name, Attributes attributes, StructureTreeElement parent) {
         try {
+            depth++;
             if (name.equals("#PCDATA")) {
                 name = "marked-content";
                 contentHandler.startElement(IFConstants.NAMESPACE, name,
                         name, attributes);
             } else {
+                if (foPrefixDepth == 0) {
+                    contentHandler.startPrefixMapping(FOElementMapping.STANDARD_PREFIX, FOElementMapping.URI);
+                    foPrefixDepth = depth;
+                }
                 contentHandler.startElement(FOElementMapping.URI, name,
                         FOElementMapping.STANDARD_PREFIX + ":" + name,
                         attributes);
@@ -111,6 +123,11 @@ public final class StructureTree2SAXEventAdapter implements StructureTreeEventHa
         try {
             contentHandler.endElement(FOElementMapping.URI, name,
                     FOElementMapping.STANDARD_PREFIX + ":" + name);
+            if (depth == foPrefixDepth) {
+                contentHandler.endPrefixMapping(FOElementMapping.STANDARD_PREFIX);
+                foPrefixDepth = 0;
+            }
+            depth--;
         } catch (SAXException e) {
             throw new RuntimeException(e);
         }

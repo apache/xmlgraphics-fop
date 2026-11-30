@@ -29,6 +29,8 @@ import javax.xml.transform.Transformer;
 import javax.xml.transform.dom.DOMResult;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.sax.SAXResult;
+import javax.xml.transform.sax.SAXTransformerFactory;
+import javax.xml.transform.sax.TransformerHandler;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
 import javax.xml.validation.Validator;
@@ -118,7 +120,16 @@ abstract class AbstractIFTest extends AbstractIntermediateTest {
         //Setup painter
         IFSerializer serializer = new IFSerializer(new IFContext(userAgent));
         serializer.mimicDocumentHandler(targetHandler);
-        serializer.setResult(domResult);
+        Result result = domResult;
+        if (isPreserveNamespaces(testDoc)) {
+            //Unlike the default DOM builder, an identity transformer keeps the namespace
+            //declarations, so they can be checked with namespace::
+            TransformerHandler builder = ((SAXTransformerFactory) SAXTransformerFactory.newInstance())
+                    .newTransformerHandler();
+            builder.setResult(domResult);
+            result = new SAXResult(builder);
+        }
+        serializer.setResult(result);
 
         userAgent.setDocumentHandlerOverride(serializer);
 
@@ -132,6 +143,15 @@ abstract class AbstractIFTest extends AbstractIntermediateTest {
     private boolean isAccessibility(Document testDoc) {
         try {
             String s = eval(testDoc, "/testcase/cfg/accessibility");
+            return "true".equals(s);
+        } catch (XPathExpressionException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private boolean isPreserveNamespaces(Document testDoc) {
+        try {
+            String s = eval(testDoc, "/testcase/cfg/preserve-namespaces");
             return "true".equals(s);
         } catch (XPathExpressionException e) {
             throw new RuntimeException(e);
