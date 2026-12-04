@@ -54,6 +54,10 @@ import org.apache.fop.apps.FOUserAgent;
 
 public class PDFSignature {
     private static final int SIZE_OF_CONTENTS = 18944;
+    private static final String KEY_ALGORITHM_EC = "EC";
+    private static final String KEY_ALGORITHM_ECDSA = "ECDSA";
+    private static final String SIGNATURE_ALGORITHM_ECDSA = "SHA256withECDSA";
+    private static final String SIGNATURE_ALGORITHM_RSA = "SHA256WithRSA";
     private static final TempResourceURIGenerator TEMP_URI_GENERATOR = new TempResourceURIGenerator("pdfsign2");
     private Perms perms;
     private PDFRoot root;
@@ -267,13 +271,22 @@ public class PDFSignature {
         throw new IOException("Could not find certificate");
     }
 
+    private static String getSignatureAlgorithm(PrivateKey key) {
+        String keyAlgorithm = key.getAlgorithm();
+        if (KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm) || KEY_ALGORITHM_ECDSA.equalsIgnoreCase(keyAlgorithm)) {
+            return SIGNATURE_ALGORITHM_ECDSA;
+        }
+        return SIGNATURE_ALGORITHM_RSA;
+    }
+
     private byte[] sign(InputStream content, Certificate[] certChain)
             throws GeneralSecurityException, OperatorException, CMSException, IOException {
         CMSSignedDataGenerator gen = new CMSSignedDataGenerator();
         X509Certificate cert = (X509Certificate) certChain[0];
-        ContentSigner sha2Signer = new JcaContentSignerBuilder("SHA256WithRSA").build(privateKey);
+        ContentSigner contentSigner = new JcaContentSignerBuilder(getSignatureAlgorithm(privateKey))
+                .build(privateKey);
         gen.addSignerInfoGenerator(new JcaSignerInfoGeneratorBuilder(
-                new JcaDigestCalculatorProviderBuilder().build()).build(sha2Signer, cert));
+                new JcaDigestCalculatorProviderBuilder().build()).build(contentSigner, cert));
         gen.addCertificates(new JcaCertStore(Arrays.asList(certChain)));
         CMSProcessableInputStream msg = new CMSProcessableInputStream(content);
         CMSSignedData signedData = gen.generate(msg, false);

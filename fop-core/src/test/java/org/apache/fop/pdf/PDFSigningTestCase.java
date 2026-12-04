@@ -21,6 +21,16 @@ package org.apache.fop.pdf;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.KeyStore;
+import java.security.cert.Certificate;
+import java.security.cert.X509Certificate;
+import java.util.Date;
 import java.util.StringTokenizer;
 
 import javax.xml.transform.Result;
@@ -30,8 +40,20 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.sax.SAXResult;
 import javax.xml.transform.stream.StreamSource;
 
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.cms.CMSProcessableByteArray;
+import org.bouncycastle.cms.CMSSignedData;
+import org.bouncycastle.cms.SignerInformation;
+import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+import org.bouncycastle.util.encoders.Hex;
 import org.junit.Assert;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import org.apache.fop.apps.FOUserAgent;
 import org.apache.fop.apps.Fop;
@@ -40,10 +62,16 @@ import org.apache.fop.apps.MimeConstants;
 import org.apache.fop.fo.pagination.LayoutMasterSetTestCase;
 
 public class PDFSigningTestCase {
+    private static final long ONE_DAY_MILLIS = 86400000L;
+    private static final int EC_KEY_SIZE = 256;
+
+    @Rule
+    public TemporaryFolder temporaryFolder = new TemporaryFolder();
+
     @Test
     public void testFO() throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        foToOutput(out, false);
+        foToOutput(out, false, getRSAKeystore(), null);
         String endStr = checkOutput(out);
         Assert.assertTrue(endStr.contains("/FT /Sig\n"
                 + "  /Type /Annot\n"
@@ -58,9 +86,56 @@ public class PDFSigningTestCase {
     @Test
     public void testWithObjectStreams() throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        foToOutput(out, true);
+        foToOutput(out, true, getRSAKeystore(), null);
         String endStr = checkOutput(out);
         Assert.assertFalse(endStr.contains("/Subtype /Widget"));
+    }
+
+    @Test
+    public void testECSignature() throws Exception {
+        KeyPairGenerator keyGen = KeyPairGenerator.getInstance("EC");
+        keyGen.initialize(EC_KEY_SIZE);
+        KeyPair keyPair = keyGen.generateKeyPair();
+        X500Name subject = new X500Name("CN=FOP EC Test");
+        long now = System.currentTimeMillis();
+        X509Certificate cert = new JcaX509CertificateConverter().getCertificate(
+                new JcaX509v3CertificateBuilder(subject, BigInteger.ONE, new Date(now - ONE_DAY_MILLIS),
+                        new Date(now + ONE_DAY_MILLIS), subject, keyPair.getPublic())
+                        .build(new JcaContentSignerBuilder("SHA256withECDSA").build(keyPair.getPrivate())));
+        char[] password = "test".toCharArray();
+        KeyStore keystore = KeyStore.getInstance("PKCS12");
+        keystore.load(null, null);
+        keystore.setKeyEntry("ec", keyPair.getPrivate(), password, new Certificate[] {cert});
+        File keystoreFile = temporaryFolder.newFile("fop-ec-sign.pkcs12");
+        try (OutputStream keystoreOut = new FileOutputStream(keystoreFile)) {
+            keystore.store(keystoreOut, password);
+        }
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        foToOutput(out, false, keystoreFile.toURI().toString(), "test");
+        checkOutput(out);
+
+        byte[] pdf = out.toByteArray();
+        StringTokenizer byteRange = new StringTokenizer(out.toString().split("/ByteRange ")[1]);
+        byteRange.nextToken();
+        int startOfContents = Integer.parseInt(byteRange.nextToken());
+        int endOfContents = Integer.parseInt(byteRange.nextToken());
+        int sizeOfEnd = Integer.parseInt(byteRange.nextToken().replace("]", ""));
+        byte[] signedContent = new byte[startOfContents + sizeOfEnd];
+        System.arraycopy(pdf, 0, signedContent, 0, startOfContents);
+        System.arraycopy(pdf, endOfContents, signedContent, startOfContents, sizeOfEnd);
+        byte[] contents = Hex.decode(new String(pdf, startOfContents + 1, endOfContents - startOfContents - 2,
+                StandardCharsets.US_ASCII));
+
+        CMSSignedData signedData = new CMSSignedData(new CMSProcessableByteArray(signedContent),
+                new ByteArrayInputStream(contents));
+        SignerInformation signer = signedData.getSignerInfos().getSigners().iterator().next();
+        Assert.assertEquals(X9ObjectIdentifiers.ecdsa_with_SHA256.getId(), signer.getEncryptionAlgOID());
+        Assert.assertTrue(signer.verify(new JcaSimpleSignerInfoVerifierBuilder().build(cert)));
+    }
+
+    private String getRSAKeystore() {
+        return PDFSigningTestCase.class.getResource("keystore.pkcs12").toString();
     }
 
     private String checkOutput(ByteArrayOutputStream out) throws Exception {
@@ -85,8 +160,9 @@ public class PDFSigningTestCase {
         return endStr;
     }
 
-    private void foToOutput(ByteArrayOutputStream out, boolean objectStreams) throws Exception {
-        FopFactory fopFactory = getFopFactory(objectStreams);
+    private void foToOutput(ByteArrayOutputStream out, boolean objectStreams, String keystore,
+                            String password) throws Exception {
+        FopFactory fopFactory = getFopFactory(objectStreams, keystore, password);
         FOUserAgent userAgent = fopFactory.newFOUserAgent();
         Fop fop = fopFactory.newFop(MimeConstants.MIME_PDF, userAgent, out);
         Transformer transformer = TransformerFactory.newInstance().newTransformer();
@@ -95,8 +171,7 @@ public class PDFSigningTestCase {
         transformer.transform(src, res);
     }
 
-    private FopFactory getFopFactory(boolean objectStreams) throws Exception {
-        String pkcs = PDFSigningTestCase.class.getResource("keystore.pkcs12").toString();
+    private FopFactory getFopFactory(boolean objectStreams, String pkcs, String password) throws Exception {
         String fopxconf = "<fop version=\"1.0\">\n"
                 + "  <renderers>\n"
                 + "    <renderer mime=\"application/pdf\">\n";
@@ -105,6 +180,7 @@ public class PDFSigningTestCase {
         }
         fopxconf += "    <sign-params>\n"
                 + "      <keystore>" + pkcs + "</keystore>\n"
+                + (password == null ? "" : "      <password>" + password + "</password>\n")
                 + "    </sign-params>\n"
                 + "    </renderer>\n"
                 + "  </renderers>\n"
