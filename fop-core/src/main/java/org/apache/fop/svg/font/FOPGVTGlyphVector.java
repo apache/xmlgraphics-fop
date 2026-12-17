@@ -46,6 +46,7 @@ import org.apache.fop.fonts.FontMetrics;
 import org.apache.fop.fonts.GlyphMapping;
 import org.apache.fop.fonts.TextFragment;
 import org.apache.fop.traits.MinOptMax;
+import org.apache.fop.util.CharUtilities;
 
 public class FOPGVTGlyphVector implements GVTGlyphVector {
 
@@ -60,6 +61,12 @@ public class FOPGVTGlyphVector implements GVTGlyphVector {
     private final FontRenderContext frc;
 
     protected int[] glyphs;
+
+    /**
+     * For each glyph, the width in millipoints of a Unicode space drawn with the space glyph,
+     * or -1 if the glyph's own width applies.
+     */
+    private int[] spaceWidths;
 
     protected List associations;
 
@@ -185,9 +192,18 @@ public class FOPGVTGlyphVector implements GVTGlyphVector {
 
     private int[] buildGlyphs(Font font, final CharacterIterator glyphAsCharIter) {
         int[] glyphs = new int[glyphAsCharIter.getEndIndex() - glyphAsCharIter.getBeginIndex()];
+        spaceWidths = new int[glyphs.length];
         int index = 0;
         for (char c = glyphAsCharIter.first();  c != CharacterIterator.DONE; c = glyphAsCharIter.next()) {
-            glyphs[index] = font.mapChar(c);
+            if (c != CharUtilities.SPACE && CharUtilities.isAnySpace(c) && !font.hasChar(c)) {
+                // Draw a Unicode space the font lacks with the space glyph rather than '#',
+                // keeping the width FO text gives it
+                glyphs[index] = font.mapChar(CharUtilities.SPACE);
+                spaceWidths[index] = font.getCharWidth(c);
+            } else {
+                glyphs[index] = font.mapChar(c);
+                spaceWidths[index] = -1;
+            }
             index++;
         }
         return glyphs;
@@ -242,6 +258,9 @@ public class FOPGVTGlyphVector implements GVTGlyphVector {
 
     private float getGlyphWidth(int index) {
         if (index < glyphs.length) {
+            if (spaceWidths[index] >= 0) {
+                return spaceWidths[index] / 1000f;
+            }
             return fontMetrics.getWidth(glyphs[index], fontSize) / 1000000f;
         } else {
             return 0f;
