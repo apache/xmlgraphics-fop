@@ -192,16 +192,27 @@ public class ArabicScriptProcessor extends DefaultScriptProcessor {
         }
     }
 
-    private static boolean inIsolateContext(String script, String language, String feature, GlyphSequence gs, int index, int flags) {
-        CharAssociation a = gs.getAssociation(index);
-        int   nc = gs.getCharacterCount();
-        if (nc == 0) {
-            return false;
-        } else if ((a.getStart() == 0) && (a.getEnd() == nc)) {
-            return true;
-        } else {
+    private static boolean inIsolateContext(String script, String language, String feature, GlyphSequence glyphSequence, int index, int flags) {
+        CharAssociation association = glyphSequence.getAssociation(index);
+        int charCount = glyphSequence.getCharacterCount();
+        if (charCount == 0) {
             return false;
         }
+        int[] chars = glyphSequence.getCharacterArray(false);
+        int start = association.getStart();
+        int end = association.getEnd();
+        if ((start == 0) && (end == charCount)) {
+            return true;
+        } else if (!hasFinalThisContext(chars, charCount, start, end)) {
+            // not a joining Arabic letter, or a letter that is always isolated
+            return false;
+        }
+        // A letter inside a longer run is also isolated when it joins neither to the
+        // preceding nor to the succeeding letter, e.g. HEH GOAL after DAL or REH.
+        boolean joinsPrevious = hasFinalPrecedingContext(chars, charCount, start, end);
+        boolean joinsNext = hasInitialThisContext(chars, charCount, start, end)
+                && hasInitialSucceedingContext(chars, charCount, start, end);
+        return !joinsPrevious && !joinsNext;
     }
 
     private static boolean inLigatureContext(String script, String language, String feature, GlyphSequence gs, int index, int flags) {
@@ -563,7 +574,10 @@ public class ArabicScriptProcessor extends DefaultScriptProcessor {
      * which exhibit an isolated form in word final position.
      */
     private static final int[] ISOLATED_FINALS = {
-        0x0621  // HAMZA
+        0x061B, // SEMICOLON
+        0x061F, // QUESTION MARK
+        0x0621, // HAMZA
+        0x06D4  // FULL STOP
     };
 
     private static boolean hasIsolateFinal(int ch) {

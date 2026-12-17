@@ -72,6 +72,27 @@ public class ArabicJoinersTestCase {
     private static final String[][] ZWJ_TESTS_LIGA = new String[][] {
     };
 
+    /**
+     * Letters inside a longer run are isolated when they join neither to the preceding
+     * nor to the succeeding letter, e.g. HEH GOAL (U+06C1) after DAL or REH.
+     */
+    private static final String[][] ISOL_INSIDE_RUN_TESTS = new String[][] {
+        { "\u06A9\u0631\u062F\u06C1",         "0011",       },  // KAF REH DAL HEH GOAL
+        { "\u062F\u0627\u0626\u0631\u06C1",  "11001",      },  // DAL ALEF YEH-HAMZA REH HEH GOAL
+        { "\u06A9\u06C1",                       "00",         },  // KAF HEH GOAL joins
+        { "ab",                                   "00",         },  // not arabic
+    };
+
+    /**
+     * A letter followed by a non-joining Arabic punctuation mark that has bidi class AL
+     * takes its final form.
+     */
+    private static final String[][] FINA_BEFORE_PUNCTUATION_TESTS = new String[][] {
+        { "\u06A9\u0631\u06CC\u06BA\u06D4",  "01010",      },  // KAF REH YEH NOON GHUNNA FULL STOP
+        { "\u06A9\u06CC\u061F",                "010",        },  // KAF YEH QUESTION MARK
+        { "\u06A9\u06CC\u061B",                "010",        },  // KAF YEH SEMICOLON
+    };
+
     @Test
     public void testArabicJoiners() {
         String script = CharScript.scriptTagFromCode(CharScript.SCRIPT_ARABIC);
@@ -130,6 +151,26 @@ public class ArabicJoinersTestCase {
             }
         }
         return bits;
+    }
+
+    @Test
+    public void testArabicIsolatedInsideRun() {
+        String script = CharScript.scriptTagFromCode(CharScript.SCRIPT_ARABIC);
+        ScriptProcessor processor = ScriptProcessor.getInstance(script, new HashMap<>());
+        assertNotNull(processor);
+        ScriptContextTester contextTester = processor.getSubstitutionContextTester();
+        assertNotNull(contextTester);
+        testZWJ(contextTester, script, "dflt", "isol", 0, ISOL_INSIDE_RUN_TESTS);
+    }
+
+    @Test
+    public void testArabicFinalBeforePunctuation() {
+        String script = CharScript.scriptTagFromCode(CharScript.SCRIPT_ARABIC);
+        ScriptProcessor processor = ScriptProcessor.getInstance(script, new HashMap<>());
+        assertNotNull(processor);
+        ScriptContextTester contextTester = processor.getSubstitutionContextTester();
+        assertNotNull(contextTester);
+        testZWJ(contextTester, script, "dflt", "fina", 0, FINA_BEFORE_PUNCTUATION_TESTS);
     }
 
     @Test
