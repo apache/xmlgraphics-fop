@@ -34,6 +34,7 @@ import org.apache.fop.fonts.Font;
 import org.apache.fop.fonts.FontInfo;
 import org.apache.fop.fonts.FontMetrics;
 import org.apache.fop.fonts.FontTriplet;
+import org.apache.fop.util.CharUtilities;
 
 public class FOPGVTFont implements GVTFont {
 
@@ -51,7 +52,12 @@ public class FOPGVTFont implements GVTFont {
     }
 
     public boolean canDisplay(char c) {
-        return font.hasChar(c);
+        if (font.hasChar(c)) {
+            return true;
+        }
+        // A Unicode space the font has no glyph for is drawn with the space glyph
+        // (see FOPGVTGlyphVector), as FO text does
+        return c != CharUtilities.SPACE && CharUtilities.isAnySpace(c) && font.hasChar(CharUtilities.SPACE);
     }
 
     public int canDisplayUpTo(char[] text, int start, int limit) {
