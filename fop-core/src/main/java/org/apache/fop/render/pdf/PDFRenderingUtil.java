@@ -679,7 +679,7 @@ class PDFRenderingUtil {
         }
 
         //Create embedded file
-        PDFEmbeddedFile file = new PDFEmbeddedFile();
+        PDFEmbeddedFile file = new PDFEmbeddedFile(embeddedFile.getMimeType());
         this.pdfDoc.registerObject(file);
         URI srcURI;
         try {
@@ -701,7 +701,7 @@ class PDFRenderingUtil {
         dict.put("F", file);
         PDFFileSpec fileSpec = new PDFFileSpec(embeddedFile.getFilename(), embeddedFile.getUnicodeFilename());
         String filename = fileSpec.getFilename();
-        pdfDoc.getRoot().addAF(fileSpec);
+        pdfDoc.getRoot().addAF(fileSpec, embeddedFile.getAfRelationship());
         fileSpec.setEmbeddedFile(dict);
         if (embeddedFile.getDesc() != null) {
             fileSpec.setDescription(embeddedFile.getDesc());

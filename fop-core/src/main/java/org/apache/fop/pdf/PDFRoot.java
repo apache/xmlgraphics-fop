@@ -21,6 +21,9 @@ package org.apache.fop.pdf;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 import org.apache.fop.render.pdf.PDFEventProducer;
@@ -50,6 +53,14 @@ public class PDFRoot extends PDFDictionary {
      * Full screen page mode
      */
     public static final int PAGEMODE_FULLSCREEN = 3;
+
+    /** default AFRelationship used if none is specified */
+    public static final String DEFAULT_AF_RELATIONSHIP = "Data";
+
+    /** allowed AFRelationship values (ISO 32000-2, table 43) */
+    public static final List<String> AF_RELATIONSHIPS = Collections.unmodifiableList(Arrays.asList(
+            "Source", "Data", "Alternative", "Supplement", "EncryptedPayload", "FormData",
+            "Schema", "Unspecified"));
 
     private final PDFDocument document;
 
@@ -341,12 +352,38 @@ public class PDFRoot extends PDFDictionary {
     }
 
     public void addAF(PDFFileSpec fileSpec) {
+        addAF(fileSpec, null);
+    }
+
+    /**
+     * Adds an associated file to the document.
+     * @param fileSpec the file specification
+     * @param afRelationship the AFRelationship value (one of {@link #AF_RELATIONSHIPS});
+     *          null or empty for the default "Data"
+     * @throws IllegalArgumentException if afRelationship is not an allowed value
+     */
+    public void addAF(PDFFileSpec fileSpec, String afRelationship) {
+        String relationship = afRelationship != null && afRelationship.trim().length() > 0
+                ? afRelationship.trim() : DEFAULT_AF_RELATIONSHIP;
+        if (!isValidAFRelationship(relationship)) {
+            throw new IllegalArgumentException("Invalid AFRelationship '" + relationship
+                    + "'. Allowed values: " + AF_RELATIONSHIPS);
+        }
         if (af == null) {
             af = new PDFArray();
             put("AF", af);
         }
         af.add(fileSpec);
-        fileSpec.put("AFRelationship", new PDFName("Data"));
+        fileSpec.put("AFRelationship", new PDFName(relationship));
+    }
+
+    /**
+     * Checks whether the given value is an allowed AFRelationship (case-sensitive).
+     * @param afRelationship the value to check
+     * @return true if the value is one of {@link #AF_RELATIONSHIPS}
+     */
+    public static boolean isValidAFRelationship(String afRelationship) {
+        return afRelationship != null && AF_RELATIONSHIPS.contains(afRelationship);
     }
 
     public boolean supportsObjectStream() {
