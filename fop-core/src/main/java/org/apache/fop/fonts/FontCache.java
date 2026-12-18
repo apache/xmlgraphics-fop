@@ -159,12 +159,9 @@ public final class FontCache implements Serializable {
                     log.trace("Loading font cache from "
                             + cacheFile.getCanonicalPath());
                 }
-                InputStream in = new BufferedInputStream(new FileInputStream(cacheFile));
-                ObjectInputStream oin = new ObjectInputStream(in);
-                try {
+                try (InputStream in = new BufferedInputStream(new FileInputStream(cacheFile));
+                        ObjectInputStream oin = new ObjectInputStream(in)) {
                     return (FontCache) oin.readObject();
-                } finally {
-                    IOUtils.closeQuietly(oin);
                 }
             } catch (ClassNotFoundException e) {
                 // We don't really care about the exception since it's just a
@@ -545,3 +542,4 @@ public final class FontCache implements Serializable {
 
     }
 }
+
