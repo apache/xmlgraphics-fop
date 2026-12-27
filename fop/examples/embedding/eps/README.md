@@ -2,8 +2,9 @@
 
 FOP can pass EPS through to PostScript output. For PDF, an embedding
 application can register an XML Graphics Commons image converter on its
-own FOP factory. This example converts RAW_EPS to RENDERED_IMAGE with
+own FOP factory. This example converts RAW_EPS to an SVG DOM with
 [JavaPostScript](https://github.com/carstenartur/JavaPostScript).
+FOP uses Batik to paint the paths at the size specified in the FO document.
 The converter has no service registration and is outside the regular
 examples build. Other factories need no interpreter.
 
@@ -28,25 +29,32 @@ or changes to the FOP distribution are required.
 Open example.pdf. A yellow circle should be centered on a blue rectangle
 with a half-inch white margin on each side. The EPS bounding box starts
 at (10, 20), so ignoring its origin would shift or crop the graphic.
-To check the PDF independently with Poppler and Python 3 with Pillow:
+The optional check below uses Python 3 and PyMuPDF. It examines the PDF
+paths and paints the page at 72 dpi to verify placement and color.
+A blank page or a bitmap of the entire EPS must fail.
 
 ```sh
-pdfimages -list example.pdf
-pdftoppm -r 72 -singlefile -png example.pdf check
 python3 - <<'PY'
-from PIL import Image
-page = Image.open("check.png").convert("RGB")
-assert page.size == (216, 144)
-for point in [(30, 72), (186, 72), (108, 30), (108, 114)]:
-    assert page.getpixel(point) == (255, 255, 255)
-for point in [(40, 40), (176, 104), (81, 72), (135, 72)]:
-    assert page.getpixel(point) == (0, 0, 255)
-for point in [(108, 72), (87, 72), (129, 72)]:
-    assert page.getpixel(point) == (255, 255, 0)
+import pymupdf
+
+pdf = pymupdf.open("example.pdf")
+assert len(pdf) == 1
+page = pdf[0]
+assert not page.get_image_info()
+paths = page.get_drawings()
+assert len(paths) == 2
+assert paths[0]["rect"] == (36, 36, 180, 108)
+assert paths[1]["rect"] == (84, 48, 132, 96)
+assert any(item[0] == "c" for item in paths[1]["items"])
+pixels = page.get_pixmap()
+assert (pixels.width, pixels.height) == (216, 144)
+# Allow small color management rounding differences.
+for point, expected in [((30, 72), (255, 255, 255)), ((40, 40), (0, 0, 255)),
+                        ((108, 72), (255, 255, 0))]:
+    assert max(abs(a - b) for a, b in zip(pixels.pixel(*point), expected)) <= 2
 PY
 ```
 
-Expect one 288 by 144 pixel image at 144 dpi plus its soft mask.
 As a negative control, omit the registerConverter call and run the example
 again with a clean output directory containing the two input files.
 The error listener should report a missing converter and stop the run.
@@ -54,8 +62,8 @@ The error listener should report a missing converter and stop the run.
 ## Scope
 
 Use only trusted FO and EPS files. PostScript is executable. The example
-limits EPS input to 1,000,000 bytes, interpreter steps to 1,000,000 and
-output to 10,000,000 pixels. These limits do not isolate untrusted jobs.
-The sample uses a subset of PostScript and rasterizes at a fixed resolution
-before layout scaling. Enlarging the image reduces its effective resolution.
-Text and paths inside the graphic become pixels.
+limits EPS input to 1,000,000 bytes and execution to 1,000,000 steps.
+These limits do not isolate untrusted jobs or bound SVG and PDF memory.
+The interpreter supports a subset of PostScript. Text can become outlines,
+shadings can become images and embedded bitmaps retain their source
+resolution. The sample targets RGB output, not production color separations.
