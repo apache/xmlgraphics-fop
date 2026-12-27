@@ -13,5 +13,8 @@ for a listing of all available examples.
 
 
 
+For an optional example of rendering EPS graphics in PDF output with a
+third-party interpreter, see eps/README.md. Run it separately from Ant.
+
 Please go to the page indicated below to find more information:
 http://xmlgraphics.apache.org/fop/embedding.html
