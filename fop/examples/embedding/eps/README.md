@@ -8,7 +8,37 @@ FOP uses Batik to paint the paths at the size specified in the FO document.
 The converter has no service registration and is outside the regular
 examples build. Other factories need no interpreter.
 
-## Run the example
+## Option A — use the stock FOP command line
+
+For trusted documents, an external converter can also be discovered through
+the XML Graphics Commons service provider interface. This is an alternative
+to the per-factory example below. The third-party
+[JavaPostScript FOP plugin](https://github.com/carstenartur/JavaPostScript/releases/tag/fop-0.1.0-alpha.4)
+bundles the interpreter and registers an ImageConverter under META-INF/services.
+It is not part of the Apache FOP distribution.
+
+Use JDK 25 and the Apache FOP 2.12 binary distribution. Verify the plugin
+JAR against the release checksum. From this example directory, run the
+Unix launcher in a dedicated process with the plugin on its class path:
+
+```sh
+export JAVA_HOME=/path/to/jdk-25
+FOP=/path/to/fop-2.12/fop
+PLUGIN=/path/to/java-postscript-fop-0.1.0-alpha.4.jar
+CLASSPATH="$PLUGIN" "$FOP/fop" -fo example.fo -pdf example.pdf
+```
+
+This leaves the distribution unchanged. Check the log for image errors and
+run the PDF checks below. A successful exit alone does not guarantee that
+the graphic was included. As a negative control, run the same command with
+an empty CLASSPATH and a different output filename. With a stock distribution
+the log should report a missing converter and the paths should be absent.
+
+The plugin is visible to all factories in the same class loader. Keep it
+off shared class paths that process untrusted files. Use only one method
+at a time. The standalone interpreter JAR is unnecessary for option A.
+
+## Option B — register a converter on one factory
 
 Use JDK 25 for this optional example. Extract the
 [Apache FOP 2.12 binary distribution](https://archive.apache.org/dist/xmlgraphics/fop/binaries/fop-2.12-bin.tar.gz)
@@ -25,6 +55,8 @@ java -cp "$FOP/build/*:$FOP/lib/*:$JPS/java-postscript-0.1.0-alpha.4.jar" Exampl
 
 On Windows use semicolons between class path entries. No Maven installation
 or changes to the FOP distribution are required.
+
+## Check the PDF from either option
 
 Open example.pdf. A yellow circle should be centered on a blue rectangle
 with a half-inch white margin on each side. The EPS bounding box starts
@@ -55,7 +87,7 @@ for point, expected in [((30, 72), (255, 255, 255)), ((40, 40), (0, 0, 255)),
 PY
 ```
 
-As a negative control, omit the registerConverter call and run the example
+For option B, omit the registerConverter call and run the example
 again with a clean output directory containing the two input files.
 The error listener should report a missing converter and stop the run.
 
